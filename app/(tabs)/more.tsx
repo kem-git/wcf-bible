@@ -1,17 +1,26 @@
-import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import { Ionicons } from "@expo/vector-icons";
+import React, { useState } from "react";
 import {
-    Modal,
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    useColorScheme,
-    View,
-} from 'react-native';
+  Modal,
+  PixelRatio,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import { useTheme } from "../../context/ThemeContext";
 
-// Data
+/* ---------- SCALING ---------- */
+const fontScale = PixelRatio.getFontScale();
+const getFontSize = (size: number) => size / fontScale;
+
 const aboutData = {
   vision: {
     title: "Our Vision",
@@ -21,12 +30,12 @@ const aboutData = {
   mission: {
     title: "Our Mission",
     content:
-      "Our mission is to worship God joyfully and prioritize our relationship with Him. We strive to live by God’s Word daily, serving with passion and love for others. We are committed to equipping and supporting leaders globally, empowering the Church to carry out Jesus' work, and impacting society by showing God’s love. Ultimately, we aim to fulfill the Great Commission and pass revival to future generations.",
+      "Our mission is to worship God joyfully and prioritize our relationship with Him. We strive to live by God's Word daily, serving with passion and love for others. We are committed to equipping and supporting leaders globally, empowering the Church to carry out Jesus' work, and impacting society by showing God's love. Ultimately, we aim to fulfill the Great Commission and pass revival to future generations.",
   },
   beliefs: {
     title: "We Believe In",
     content:
-      "We believe in one God in three persons: Father, Son, and Holy Spirit. We affirm God's sovereignty in creation, redemption, and judgment. We hold the Old and New Testaments as the inspired Word of God. We believe all people are made in God's image but are corrupted by sin. Our faith rests on Jesus Christ's incarnation, atoning death, and resurrection, and justification by grace through faith in Him. We believe in Christ’s reign and His essential role as the Savior, alongside the Holy Spirit’s transformative work in empowering believers. We see the Church as the living body of Christ, called to worship Him and proclaim the gospel. Finally, we anticipate Christ’s return to establish a new heaven and earth.",
+      "We believe in one God in three persons: Father, Son, and Holy Spirit. We affirm God's sovereignty in creation, redemption, and judgment. We hold the Old and New Testaments as the inspired Word of God. We believe all people are made in God's image but are corrupted by sin. Our faith rests on Jesus Christ's incarnation, atoning death, and resurrection, and justification by grace through faith in Him. We believe in Christ's reign and His essential role as the Savior, alongside the Holy Spirit's transformative work in empowering believers. We see the Church as the living body of Christ, called to worship Him and proclaim the gospel. Finally, we anticipate Christ's return to establish a new heaven and earth.",
   },
   aboutChurch: {
     title: "About the Church",
@@ -35,154 +44,216 @@ const aboutData = {
   },
 };
 
-const contactData = {
-  registeredAddress: {
-    title: "Registered Address",
-    address: [
-      "World Tamil Christian Fellowship",
-      "60 High Worple,",
-      "Rayners Lane,",
-      "Harrow, HA2 9SZ.",
-    ],
-  },
-  hoursOfOperation: {
-    title: "Hours in Operation",
-    hours: "Mon – Fri: 09.00 AM – 06.30 PM",
-  },
-  emailAndPhone: {
-    title: "Email",
-    contacts: [{ email: "support@wcflondon.com" }],
-  },
+type ModalItem = {
+  title: string;
+  sections: { heading?: string; body: string }[];
 };
 
-const privacyData = {
-  privacyPolicy: {
-    title: "Privacy Policy",
-    introduction:
-      "At WCF, we value your privacy and are committed to protecting your personal information. This privacy policy explains how we collect, use, and safeguard your data when you use our services and interact with our Bible app.",
-    dataCollection: {
-      title: "Data Collection",
-      content:
-        "We collect personal information such as your name, email address, and location when you sign up for our services or engage with our content. Additionally, we may collect anonymous usage data to improve your app experience.",
-    },
-    dataUsage: {
-      title: "How We Use Your Data",
-      content:
-        "The information we collect is used to provide you with the best possible experience while using our app. This includes sending you updates, improving our content, and offering personalized features. We do not share your personal data with third parties except as required by law.",
-    },
-    dataProtection: {
-      title: "Data Protection",
-      content:
-        "We take the protection of your data seriously and implement appropriate security measures to prevent unauthorized access, alteration, or destruction of your personal information.",
-    },
-    thirdPartyLinks: {
-      title: "Third-Party Links",
-      content:
-        "Our app may contain links to third-party websites. We are not responsible for the privacy practices or content of these external sites. We encourage you to review their privacy policies before providing any personal information.",
-    },
-    userRights: {
-      title: "Your Rights",
-      content:
-        "You have the right to access, update, or delete your personal information. If you wish to exercise any of these rights, please contact us at support@wcflondon.com",
-    },
-    contact: {
-      title: "Contact Us",
-      content:
-        "If you have any questions about this privacy policy or how we handle your data, please reach out to us at support@wcflondon.com",
-    },
-  },
-};
+export default function MoreScreen() {
+  const { isDark, toggleTheme } = useTheme(); // GLOBAL CONTEXT
+  const insets = useSafeAreaInsets();
 
-export default function More() {
-  const dark = useColorScheme() === 'dark';
   const [modalVisible, setModalVisible] = useState(false);
-  const [modalContent, setModalContent] = useState<{ title: string; content: string }>({
-    title: '',
-    content: '',
-  });
+  const [modalItem, setModalItem] = useState<ModalItem | null>(null);
 
-  const openModal = (title: string, content: string) => {
-    setModalContent({ title, content });
+  const theme = {
+    bg: isDark ? "#141414" : "#F5F5F5",
+    surface: isDark ? "#1E1E1E" : "#FFFFFF",
+    textPrimary: isDark ? "#F2F2F2" : "#141414",
+    textSecondary: isDark ? "#888888" : "#666666",
+    border: isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.08)",
+  };
+
+  const openModal = (item: ModalItem) => {
+    setModalItem(item);
     setModalVisible(true);
   };
 
-  const Card = ({
-    title,
-    icon,
-    onPress,
-  }: {
-    title: string;
-    icon: keyof typeof Ionicons.glyphMap;
-    onPress: () => void;
-  }) => (
-    <Pressable
+  const MenuItem = ({ title, icon, onPress, showSwitch = false }: any) => (
+    <TouchableOpacity
+      activeOpacity={0.7}
       onPress={onPress}
+      disabled={showSwitch} // Switch handles its own interaction
       style={[
-        styles.card,
-        { backgroundColor: dark ? '#1C1C1E' : '#FFF' },
+        styles.menuItem,
+        { backgroundColor: theme.surface, borderColor: theme.border },
       ]}
     >
-      <Ionicons name={icon} size={28} color={dark ? '#FFF' : '#000'} />
-      <Text style={[styles.cardText, { color: dark ? '#FFF' : '#000' }]}>{title}</Text>
-      <Ionicons name="chevron-forward" size={22} color={dark ? '#FFF' : '#000'} />
-    </Pressable>
+      <View style={styles.menuLeft}>
+        <View
+          style={[
+            styles.iconBg,
+            { backgroundColor: isDark ? "#2C2C2E" : "#F0F0F0" },
+          ]}
+        >
+          <Ionicons name={icon} size={18} color={theme.textPrimary} />
+        </View>
+        <Text style={[styles.menuText, { color: theme.textPrimary }]}>
+          {title}
+        </Text>
+      </View>
+      {showSwitch ? (
+        <Switch
+          value={isDark}
+          onValueChange={toggleTheme} // TRIGGERS GLOBAL UPDATE
+          trackColor={{ false: "#767577", true: "#34C759" }}
+          ios_backgroundColor="#3e3e3e"
+        />
+      ) : (
+        <Ionicons
+          name="chevron-forward"
+          size={16}
+          color={theme.textSecondary}
+        />
+      )}
+    </TouchableOpacity>
   );
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: dark ? '#000' : '#F4F4F4' }]}>
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
-        {/* About Us */}
-        <Card
+    <SafeAreaView
+      edges={["top"]}
+      style={[styles.container, { backgroundColor: theme.bg }]}
+    >
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
+
+      <View style={styles.header}>
+        <View>
+          <Text style={[styles.title, { color: theme.textPrimary }]}>More</Text>
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            Settings & Information
+          </Text>
+        </View>
+        <View
+          style={[
+            styles.badge,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Ionicons
+            name="ellipsis-horizontal"
+            size={20}
+            color={theme.textPrimary}
+          />
+        </View>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+          PREFERENCES
+        </Text>
+        <MenuItem
+          title="Dark Mode"
+          icon={isDark ? "moon" : "sunny-outline"}
+          showSwitch={true}
+        />
+
+        <Text
+          style={[
+            styles.sectionLabel,
+            { color: theme.textSecondary, marginTop: 25 },
+          ]}
+        >
+          CHURCH
+        </Text>
+        <MenuItem
           title="About Us"
-          icon="people-outline"
-          onPress={() => openModal('About Us', `${aboutData.vision.content}\n\n${aboutData.mission.content}\n\n${aboutData.aboutChurch.content}`)}
-        />
-
-        {/* Contact Us */}
-        <Card
-          title="Contact Us"
-          icon="call-outline"
+          icon="information-circle-outline"
           onPress={() =>
-            openModal(
-              'Contact Us',
-              `${contactData.registeredAddress.title}:\n${contactData.registeredAddress.address.join(
-                '\n'
-              )}\n\n${contactData.hoursOfOperation.title}: ${contactData.hoursOfOperation.hours}\n\n${contactData.emailAndPhone.title}: ${contactData.emailAndPhone.contacts
-                .map(c => c.email)
-                .join(', ')}`
-            )
+            openModal({
+              title: "About Us",
+              sections: [
+                {
+                  heading: aboutData.vision.title,
+                  body: aboutData.vision.content,
+                },
+                {
+                  heading: aboutData.mission.title,
+                  body: aboutData.mission.content,
+                },
+                { heading: "Our History", body: aboutData.aboutChurch.content },
+              ],
+            })
+          }
+        />
+        <MenuItem
+          title="Our Beliefs"
+          icon="heart-outline"
+          onPress={() =>
+            openModal({
+              title: "What We Believe",
+              sections: [{ body: aboutData.beliefs.content }],
+            })
           }
         />
 
-        {/* Privacy Policy */}
-        <Card
+        <Text
+          style={[
+            styles.sectionLabel,
+            { color: theme.textSecondary, marginTop: 25 },
+          ]}
+        >
+          SUPPORT
+        </Text>
+        <MenuItem title="Contact Us" icon="mail-outline" onPress={() => {}} />
+        <MenuItem
           title="Privacy Policy"
-          icon="document-text-outline"
-          onPress={() =>
-            openModal(
-              'Privacy Policy',
-              `${privacyData.privacyPolicy.introduction}\n\n${privacyData.privacyPolicy.dataCollection.title}: ${privacyData.privacyPolicy.dataCollection.content}\n\n${privacyData.privacyPolicy.dataUsage.title}: ${privacyData.privacyPolicy.dataUsage.content}\n\n${privacyData.privacyPolicy.dataProtection.title}: ${privacyData.privacyPolicy.dataProtection.content}`
-            )
-          }
+          icon="shield-checkmark-outline"
+          onPress={() => {}}
         />
       </ScrollView>
 
-      {/* Modal */}
-      <Modal visible={modalVisible} animationType="slide" transparent>
+      {/* REFINED MODAL */}
+      <Modal
+        visible={modalVisible}
+        animationType="slide"
+        transparent
+        statusBarTranslucent
+      >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: dark ? '#1C1C1E' : '#FFF' }]}>
-            <Pressable onPress={() => setModalVisible(false)}>
-              <Text style={[styles.modalCloseText, { color: dark ? '#FFF' : '#000' }]}>
-                Close
+          <View
+            style={[
+              styles.modalContent,
+              {
+                backgroundColor: theme.surface,
+                paddingBottom: insets.bottom + 20,
+              },
+            ]}
+          >
+            <View style={styles.modalHandle} />
+            <TouchableOpacity
+              style={styles.closeBtn}
+              onPress={() => setModalVisible(false)}
+            >
+              <Ionicons
+                name="close-circle"
+                size={28}
+                color={theme.textSecondary}
+              />
+            </TouchableOpacity>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
+                {modalItem?.title}
               </Text>
-            </Pressable>
-            <ScrollView>
-              <Text style={[styles.modalTitle, { color: dark ? '#FFF' : '#000' }]}>
-                {modalContent.title}
-              </Text>
-              <Text style={[styles.modalText, { color: dark ? '#FFF' : '#000' }]}>
-                {modalContent.content}
-              </Text>
+              {modalItem?.sections.map((section, i) => (
+                <View key={i} style={styles.sectionSpacing}>
+                  {section.heading && (
+                    <Text
+                      style={[
+                        styles.modalHeading,
+                        { color: theme.textPrimary },
+                      ]}
+                    >
+                      {section.heading}
+                    </Text>
+                  )}
+                  <Text
+                    style={[styles.modalBody, { color: theme.textSecondary }]}
+                  >
+                    {section.body}
+                  </Text>
+                </View>
+              ))}
             </ScrollView>
           </View>
         </View>
@@ -193,30 +264,85 @@ export default function More() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 20,
-    borderRadius: 16,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 20,
   },
-  cardText: { fontSize: 18, fontWeight: '600', flex: 1, marginLeft: 12 },
+  title: { fontSize: getFontSize(28), fontWeight: "800", letterSpacing: -1 },
+  subtitle: { fontSize: getFontSize(12), fontWeight: "500", marginTop: 2 },
+  badge: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+  },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 10 },
+  sectionLabel: {
+    fontSize: getFontSize(10),
+    fontWeight: "700",
+    marginBottom: 8,
+    marginLeft: 5,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+  },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+  },
+  menuLeft: { flexDirection: "row", alignItems: "center" },
+  iconBg: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  menuText: { fontSize: getFontSize(14), fontWeight: "500" },
+
+  // Modal Styles
   modalOverlay: {
     flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: "rgba(0,0,0,0.7)",
+    justifyContent: "flex-end",
   },
   modalContent: {
-    maxHeight: '80%',
+    maxHeight: "80%",
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
     padding: 20,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
   },
-  modalCloseText: { textAlign: 'right', fontSize: 16, marginBottom: 12 },
-  modalTitle: { fontSize: 22, fontWeight: '700', marginBottom: 12 },
-  modalText: { fontSize: 16, lineHeight: 24 },
+  modalHandle: {
+    width: 35,
+    height: 4,
+    backgroundColor: "rgba(150,150,150,0.3)",
+    alignSelf: "center",
+    borderRadius: 2,
+    marginBottom: 15,
+  },
+  closeBtn: { position: "absolute", top: 15, right: 20, zIndex: 10 },
+  modalTitle: {
+    fontSize: getFontSize(20),
+    fontWeight: "800",
+    marginBottom: 10,
+  },
+  sectionSpacing: { marginBottom: 18 },
+  modalHeading: {
+    fontSize: getFontSize(14),
+    fontWeight: "700",
+    marginBottom: 4,
+  },
+  modalBody: { fontSize: getFontSize(13), lineHeight: 20 },
 });

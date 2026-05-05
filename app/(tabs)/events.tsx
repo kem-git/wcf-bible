@@ -1,19 +1,35 @@
-import { Ionicons } from '@expo/vector-icons';
-import axios from 'axios';
-import React, { useEffect, useState } from 'react';
+import { Ionicons } from "@expo/vector-icons";
+import axios from "axios";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    Linking,
-    Modal,
-    Pressable, SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    useColorScheme,
-    View
-} from 'react-native';
+  ActivityIndicator,
+  Alert,
+  Dimensions,
+  Image,
+  Linking,
+  Modal,
+  PixelRatio,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import { useTheme } from "../../context/ThemeContext";
+
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
+const IMAGE_BASE_URL =
+  "https://wcflondonapp.com/wcf/event_utility/get_image_details?image_name=";
+
+/* ---------- SCALING ---------- */
+const fontScale = PixelRatio.getFontScale();
+const getFontSize = (size: number) => size / fontScale;
 
 type EventType = {
   "Event Id": number;
@@ -42,194 +58,279 @@ type NewsType = {
 };
 
 export default function EventsScreen() {
-  const dark = useColorScheme() === 'dark';
+  const { isDark } = useTheme(); // Using Context for instant theme switching
+  const insets = useSafeAreaInsets();
 
-  const [activeTab, setActiveTab] = useState<'Events' | 'News'>('Events');
+  const theme = {
+    background: isDark ? "#141414" : "#F5F5F5",
+    surface: isDark ? "#1E1E1E" : "#FFFFFF",
+    textPrimary: isDark ? "#F2F2F2" : "#141414",
+    textSecondary: isDark ? "#888888" : "#666666",
+    border: isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.08)",
+    accent: isDark ? "#FFFFFF" : "#141414",
+    tabBarBg: isDark ? "#1C1C1E" : "#E8E8E8",
+  };
+
+  const [activeTab, setActiveTab] = useState<"Events" | "News">("Events");
   const [events, setEvents] = useState<EventType[]>([]);
   const [news, setNews] = useState<NewsType[]>([]);
   const [loading, setLoading] = useState(true);
-  const [expandedItemId, setExpandedItemId] = useState<number | null>(null);
-  const [imageCache, setImageCache] = useState<{ [key: string]: string }>({});
+  const [refreshing, setRefreshing] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
-  const [selectedItem, setSelectedItem] = useState<EventType | NewsType | null>(null);
+  const [selectedItem, setSelectedItem] = useState<EventType | NewsType | null>(
+    null,
+  );
 
-  // Fetch events & news
+  const fetchData = async () => {
+    try {
+      const [eventsRes, newsRes] = await Promise.all([
+        axios.get(
+          "https://wcflondonapp.com/wcf/event_utility/get_events_details",
+        ),
+        axios.get(
+          "https://wcflondonapp.com/wcf/event_utility/get_news_details",
+        ),
+      ]);
+      setEvents(eventsRes.data.Events || []);
+      setNews(newsRes.data.News || []);
+    } catch (e) {
+      console.log("Error fetching events/news:", e);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [eventsRes, newsRes] = await Promise.all([
-          axios.get('https://wcflondonapp.com/wcf/event_utility/get_events_details'),
-          axios.get('https://wcflondonapp.com/wcf/event_utility/get_news_details')
-        ]);
-        setEvents(eventsRes.data.Events || []);
-        setNews(newsRes.data.News || []);
-      } catch (e) {
-        console.log('Error fetching events/news:', e);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchData();
   }, []);
 
-  // Fetch images
-  useEffect(() => {
-    const fetchImage = async (imageName: string) => {
-      if (imageCache[imageName]) return;
-      try {
-        const res = await axios.get(
-          `https://wcflondonapp.com/wcf/event_utility/get_image_details?image_name=${imageName}`,
-          { responseType: 'arraybuffer' }
-        );
-        const bytes = new Uint8Array(res.data);
-        let binary = '';
-        for (let i = 0; i < bytes.byteLength; i++) {
-          binary += String.fromCharCode(bytes[i]);
-        }
-        const base64 = `data:image/jpeg;base64,${btoa(binary)}`;
-        setImageCache(prev => ({ ...prev, [imageName]: base64 }));
-      } catch (e) {
-        console.log('Error fetching image', imageName, e);
-      }
-    };
-    [...events, ...news].forEach(item => {
-      if (item.Image) fetchImage(item.Image);
-    });
-  }, [events, news]);
-
-  const openModal = (item: EventType | NewsType) => {
-    setSelectedItem(item);
-    setModalVisible(true);
-  };
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchData();
+  }, []);
 
   const openLink = async (url: string) => {
     try {
       const canOpen = await Linking.canOpenURL(url);
       if (canOpen) await Linking.openURL(url);
-      else Alert.alert('Cannot open link', url);
+      else Alert.alert("Cannot open link", url);
     } catch {
-      Alert.alert('Error', 'Unable to open link');
+      Alert.alert("Error", "Unable to open link");
     }
   };
 
   const renderCard = (item: EventType | NewsType, isEvent: boolean) => {
-    const id = isEvent ? item["Event Id"] : item["News Id"];
-    const isExpanded = expandedItemId === id;
-    const imageUri = item.Image ? imageCache[item.Image] : null;
-    const title = item.Title;
-    const description = isEvent ? (item as EventType).Description : (item as NewsType).news_dtls;
-    const location = isEvent ? (item as EventType).Location : (item as NewsType).location;
-    const dateTime = isEvent ? `${(item as EventType).Date} | ${(item as EventType).Time}` : '';
-    const videoLink = item["Video Link Available"] && item["Video Link"] ? item["Video Link"] : null;
-    const registrationLink = isEvent && (item as EventType)["Registration Required"] && (item as EventType)["Registration Link"];
+    const id = isEvent
+      ? (item as EventType)["Event Id"]
+      : (item as NewsType)["News Id"];
+    const imageUri = item.Image ? `${IMAGE_BASE_URL}${item.Image}` : null;
 
     return (
-      <Pressable
-        key={id}
-        style={[styles.card, { backgroundColor: dark ? '#1C1C1E' : '#F4F4F4' }]}
-        onPress={() => { 
-          setExpandedItemId(isExpanded ? null : id);
-          openModal(item);
+      <TouchableOpacity
+        key={`${activeTab}-${id}`}
+        activeOpacity={0.9}
+        style={[
+          styles.card,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
+        onPress={() => {
+          setSelectedItem(item);
+          setModalVisible(true);
         }}
       >
-        {imageUri ? (
-          <Image source={{ uri: imageUri }} style={styles.cardImage} resizeMode="cover" />
-        ) : (
-          <View style={[styles.cardImage, { justifyContent: 'center', alignItems: 'center' }]}>
-            <ActivityIndicator color={dark ? '#FFF' : '#000'} />
-          </View>
-        )}
-
-        <View style={{ padding: 12 }}>
-          <Text style={[styles.cardTitle, { color: dark ? '#FFF' : '#000' }]}>{title}</Text>
-          {isEvent && <Text style={[styles.cardSub, { color: dark ? '#CCC' : '#555' }]}>{dateTime}</Text>}
-          {isExpanded && (
-            <>
-              {location && <Text style={[styles.cardSub, { color: dark ? '#CCC' : '#555' }]}>{location}</Text>}
-              <Text style={[styles.cardDesc, { color: dark ? '#DDD' : '#333', marginTop: 8 }]}>{description}</Text>
-              {videoLink && (
-                <Pressable onPress={() => openLink(videoLink)} style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center' }}>
-                  <Ionicons name="logo-youtube" size={20} color="red" />
-                  <Text style={{ marginLeft: 4, color: dark ? '#FFF' : '#000' }}>Watch Video</Text>
-                </Pressable>
-              )}
-              {registrationLink && (
-                <Pressable
-                  onPress={() => openLink(registrationLink)}
-                  style={{ marginTop: 8, padding: 8, backgroundColor: dark ? '#444' : '#DDD', borderRadius: 8, alignItems: 'center' }}
-                >
-                  <Text style={{ color: dark ? '#FFF' : '#000', fontWeight: '700' }}>Register</Text>
-                </Pressable>
-              )}
-            </>
+        <Image
+          source={{ uri: imageUri || "" }}
+          style={styles.cardImage}
+          resizeMode="cover"
+        />
+        <View style={styles.cardBody}>
+          <Text
+            numberOfLines={2}
+            style={[styles.cardTitle, { color: theme.textPrimary }]}
+          >
+            {item.Title}
+          </Text>
+          {isEvent && (
+            <View style={styles.metaRow}>
+              <Ionicons
+                name="calendar-outline"
+                size={12}
+                color={theme.textSecondary}
+              />
+              <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
+                {(item as EventType).Date} • {(item as EventType).Time}
+              </Text>
+            </View>
           )}
         </View>
-      </Pressable>
+      </TouchableOpacity>
     );
   };
 
-  if (loading) return <ActivityIndicator style={{ flex: 1, justifyContent: 'center' }} size="large" color={dark ? '#FFF' : '#000'} />;
-
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: dark ? '#000' : '#FFF' }]}>
-      {/* Beautiful Tabs */}
-      <View style={[styles.tabHeader, { borderColor: dark ? '#444' : '#DDD' }]}>
-        {['Events', 'News'].map(tab => (
-          <Pressable
-            key={tab}
-            onPress={() => setActiveTab(tab as any)}
-            style={[styles.tabBtn, activeTab === tab && { borderBottomColor: dark ? '#FFF' : '#000' }]}
-          >
-            <Text style={[styles.tabText, { color: dark ? '#AAA' : '#555' }, activeTab === tab && { color: dark ? '#FFF' : '#000', fontWeight: '700' }]}>
-              {tab}
-            </Text>
-          </Pressable>
-        ))}
+    <SafeAreaView
+      edges={["top"]}
+      style={[styles.container, { backgroundColor: theme.background }]}
+    >
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
+
+      {/* HEADER SECTION */}
+      <View style={styles.header}>
+        <View>
+          <Text style={[styles.title, { color: theme.textPrimary }]}>
+            Events
+          </Text>
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            {activeTab === "Events"
+              ? `${events.length} upcoming`
+              : `${news.length} updates`}
+          </Text>
+        </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
-        {(activeTab === 'Events' ? events : news).map(item => renderCard(item, activeTab === 'Events'))}
-      </ScrollView>
+      {/* TAB SWITCHER */}
+      <View style={styles.tabContainer}>
+        <View style={[styles.tabBar, { backgroundColor: theme.tabBarBg }]}>
+          {(["Events", "News"] as const).map((tab) => (
+            <TouchableOpacity
+              key={tab}
+              onPress={() => setActiveTab(tab)}
+              style={[
+                styles.tabBtn,
+                activeTab === tab && { backgroundColor: theme.accent },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.tabText,
+                  {
+                    color:
+                      activeTab === tab
+                        ? isDark
+                          ? "#000"
+                          : "#FFF"
+                        : theme.textSecondary,
+                  },
+                  activeTab === tab && { fontWeight: "700" },
+                ]}
+              >
+                {tab}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
 
-      {/* Modal */}
-      <Modal visible={modalVisible} transparent animationType="slide">
+      {/* CONTENT AREA */}
+      {loading && !refreshing ? (
+        <ActivityIndicator style={{ flex: 1 }} color={theme.textPrimary} />
+      ) : (
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={theme.textPrimary}
+              colors={[theme.accent]}
+            />
+          }
+        >
+          {(activeTab === "Events" ? events : news).map((item) =>
+            renderCard(item, activeTab === "Events"),
+          )}
+        </ScrollView>
+      )}
+
+      {/* DETAIL MODAL */}
+      <Modal
+        visible={modalVisible}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+      >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: dark ? '#1C1C1E' : '#FFF' }]}>
-            <Pressable onPress={() => setModalVisible(false)}>
-              <Text style={{ textAlign: 'right', color: dark ? '#FFF' : '#000', marginBottom: 12 }}>Close</Text>
-            </Pressable>
+          <View
+            style={[
+              styles.modalContent,
+              {
+                backgroundColor: theme.surface,
+                paddingBottom: insets.bottom + 20,
+              },
+            ]}
+          >
+            <View
+              style={[styles.modalHandle, { backgroundColor: theme.border }]}
+            />
+            <TouchableOpacity
+              style={styles.closeBtn}
+              onPress={() => setModalVisible(false)}
+            >
+              <Ionicons
+                name="close-circle"
+                size={28}
+                color={theme.textSecondary}
+              />
+            </TouchableOpacity>
 
-            {selectedItem?.Image && imageCache[selectedItem.Image] && (
-              <Image source={{ uri: imageCache[selectedItem.Image] }} style={styles.modalImage} resizeMode="cover" />
-            )}
-
-            <ScrollView style={{ marginTop: 8 }}>
-              <Text style={{ color: dark ? '#FFF' : '#000', fontSize: 20, fontWeight: '700', marginBottom: 8 }}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {selectedItem?.Image && (
+                <Image
+                  source={{ uri: `${IMAGE_BASE_URL}${selectedItem.Image}` }}
+                  style={styles.modalImage}
+                  resizeMode="cover"
+                />
+              )}
+              <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
                 {selectedItem?.Title}
               </Text>
 
-              {selectedItem && "Event Id" in selectedItem && (
+              {selectedItem && "Event Id" in selectedItem ? (
                 <>
-                  <Text style={{ color: dark ? '#CCC' : '#555', marginBottom: 4 }}>
-                    Location: {selectedItem.Location}, {selectedItem["Post Code"]}
-                  </Text>
-                  <Text style={{ color: dark ? '#CCC' : '#555', marginBottom: 4 }}>
-                    Date & Time: {selectedItem.Date} {selectedItem.Time ? `- ${selectedItem.Time}` : ''}
-                  </Text>
-                  <Text style={{ color: dark ? '#CCC' : '#555', marginBottom: 8 }}>{selectedItem.Description}</Text>
-                  {selectedItem["Registration Required"] && selectedItem["Registration Link"] && (
-                    <Pressable
-                      style={[styles.registerButton, { backgroundColor: '#007AFF' }]}
-                      onPress={() => openLink(selectedItem["Registration Link"])}
+                  <View style={styles.modalMetaRow}>
+                    <Ionicons
+                      name="location-outline"
+                      size={14}
+                      color={theme.textSecondary}
+                    />
+                    <Text
+                      style={[styles.modalMeta, { color: theme.textSecondary }]}
                     >
-                      <Text style={{ color: '#FFF', fontWeight: '700' }}>Register</Text>
-                    </Pressable>
+                      {selectedItem.Location}, {selectedItem["Post Code"]}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[styles.modalDesc, { color: theme.textPrimary }]}
+                  >
+                    {selectedItem.Description}
+                  </Text>
+                  {selectedItem["Registration Required"] && (
+                    <TouchableOpacity
+                      style={[
+                        styles.actionBtn,
+                        { backgroundColor: theme.accent },
+                      ]}
+                      onPress={() =>
+                        openLink(selectedItem["Registration Link"])
+                      }
+                    >
+                      <Text
+                        style={[
+                          styles.actionBtnText,
+                          { color: isDark ? "#000" : "#FFF" },
+                        ]}
+                      >
+                        Register Now
+                      </Text>
+                    </TouchableOpacity>
                   )}
                 </>
-              )}
-
-              {selectedItem && "news_dtls" in selectedItem && (
-                <Text style={{ color: dark ? '#CCC' : '#555', marginBottom: 4 }}>{selectedItem.news_dtls}</Text>
+              ) : (
+                <Text style={[styles.modalDesc, { color: theme.textPrimary }]}>
+                  {(selectedItem as NewsType)?.news_dtls}
+                </Text>
               )}
             </ScrollView>
           </View>
@@ -241,16 +342,73 @@ export default function EventsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  tabHeader: { flexDirection: 'row', borderBottomWidth: 1 },
-  tabBtn: { flex: 1, padding: 12, alignItems: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  tabText: { fontSize: 16 },
-  card: { borderRadius: 16, marginBottom: 16, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 8 },
-  cardImage: { width: '100%', height: 180 },
-  cardTitle: { fontSize: 18, fontWeight: '700', marginBottom: 4 },
-  cardSub: { fontSize: 14, marginBottom: 4 },
-  cardDesc: { fontSize: 14 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { maxHeight: '90%', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16 },
-  modalImage: { width: '100%', height: 200, borderRadius: 12, marginBottom: 12 },
-  registerButton: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12, alignItems: 'center', marginTop: 12 },
+  header: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20 },
+  title: { fontSize: getFontSize(24), fontWeight: "800", letterSpacing: -0.8 },
+  subtitle: { fontSize: getFontSize(13), fontWeight: "500", marginTop: 2 },
+  tabContainer: { paddingHorizontal: 20, marginBottom: 15 },
+  tabBar: { flexDirection: "row", borderRadius: 12, padding: 4 },
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: "center",
+    borderRadius: 8,
+  },
+  tabText: { fontSize: getFontSize(13) },
+  scrollContent: { paddingHorizontal: 16, paddingBottom: 40 },
+  card: {
+    borderRadius: 16,
+    marginBottom: 16,
+    overflow: "hidden",
+    borderWidth: 1,
+  },
+  cardImage: { width: "100%", height: 160 },
+  cardBody: { padding: 15 },
+  cardTitle: { fontSize: getFontSize(15), fontWeight: "700", marginBottom: 6 },
+  metaRow: { flexDirection: "row", alignItems: "center" },
+  cardSub: { fontSize: getFontSize(11), marginLeft: 4 },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "flex-end",
+  },
+  modalContent: {
+    maxHeight: "85%",
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+    padding: 20,
+  },
+  modalHandle: {
+    width: 40,
+    height: 4,
+    alignSelf: "center",
+    borderRadius: 2,
+    marginBottom: 15,
+  },
+  closeBtn: { position: "absolute", top: 15, right: 20, zIndex: 10 },
+  modalImage: {
+    width: "100%",
+    height: 200,
+    borderRadius: 15,
+    marginBottom: 15,
+  },
+  modalTitle: {
+    fontSize: getFontSize(18),
+    fontWeight: "800",
+    marginBottom: 10,
+  },
+  modalMetaRow: { flexDirection: "row", alignItems: "center", marginBottom: 4 },
+  modalMeta: { fontSize: getFontSize(12), marginLeft: 6 },
+  modalDesc: {
+    fontSize: getFontSize(14),
+    lineHeight: 22,
+    marginTop: 12,
+    marginBottom: 20,
+  },
+  actionBtn: {
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginTop: 10,
+    alignItems: "center",
+  },
+  actionBtnText: { fontSize: getFontSize(14), fontWeight: "700" },
 });
